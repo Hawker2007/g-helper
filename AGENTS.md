@@ -50,6 +50,29 @@ Keyboards are hardcoded model classes, not config-driven.
 - To preview a layout without hardware, set the `keyboard_test` config key (hex/dec PID) — see the `TestMode` handling at the top of `DetectAllAsusKeyboards()`.
 - `0x5E` is *not* a keyboard report id — it's the Anime Matrix / Slash / XGM report id (`app/AnimeMatrix/SlashDevice.cs`, `app/USB/XGM.cs`).
 
+## Standalone keyboard app (`keyboard/`)
+
+`keyboard/` is a separate, keyboard-only app (`GKeyboard`) for the Strix Scope II family — tray app plus
+lighting/per-key/profile/bindings/battery UI, no laptop features. It reuses this repo's protocol knowledge
+but is independent: build and test it from `keyboard/`, not from the root solution.
+
+```
+dotnet build keyboard/GKeyboard.sln
+dotnet test keyboard/tests/GKeyboard.Core.Tests/GKeyboard.Core.Tests.csproj
+dotnet publish keyboard/src/GKeyboard.App/GKeyboard.App.csproj -c Release --runtime win-x64 -p:PublishSingleFile=true --no-self-contained
+```
+
+- `GKeyboard.Core` holds protocol builders/parsers, layouts, model registry, detection and settings; the
+  xUnit project covers those with a fake HID transport (no hardware needed). `GKeyboard.App` is WinForms.
+- Settings/logs live in `%LOCALAPPDATA%\GKeyboard` (`settings.json`, `log.txt`). Persisted model `Id`
+  strings and per-profile data must not be renamed; profiles are per device model.
+- Model quirks mirror `app/Peripherals/Keyboard`: OMNI keyboards use PID `0x1ACE` with `mi_02&col02` and
+  reportId `0x02`/64-byte packets; RX variants reuse the shared ctor/layout with an overridden bottom row.
+- The app is single-instance (named mutex), closing the window hides it to tray, `--diag` runs a headless
+  device check. A `KillRunningGKeyboard` MSBuild target stops a running instance before local builds.
+- UI: the key grid is one custom-painted control driven by the layout data; build it in `Load` so real DPI
+  is known, and cache fonts (`Theme.UiFont`) rather than creating them per frame/paint.
+
 ## Related docs
 
 `.github/CONTRIBUTING.md` · `.github/SECURITY.md` · `docs/README.md` (feature overview) · issue forms under `.github/ISSUE_TEMPLATE/`.
